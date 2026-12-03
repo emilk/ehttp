@@ -4,7 +4,12 @@ All notable changes to the `ehttp` crate will be documented in this file.
 
 
 ## Unreleased
-* Use `aws-lc-rs` with post-quantum key exchange (`X25519MLKEM768`) by default for native TLS. Use the `rustls-ring` feature to keep using `ring`
+
+
+## 0.8.0 - 2026-12-03
+* Use `aws-lc-rs` with post-quantum key exchange (`X25519MLKEM768`) by default for native TLS ([#89](https://github.com/emilk/ehttp/pull/89))
+* Add `rustls-ring` feature to use `ring` instead ([#86](https://github.com/emilk/ehttp/pull/86), [#89](https://github.com/emilk/ehttp/pull/89))
+* Allow using any other Rustls crypto provider by disabling default features and installing your own `CryptoProvider` ([#86](https://github.com/emilk/ehttp/pull/86))
 
 
 ## 0.7.3 - 2026-11-03
