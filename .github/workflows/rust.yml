@@ -51,6 +51,7 @@ jobs:
         features:
           - --all-features
           - --no-default-features
+          - --no-default-features --features rustls-ring
           - --no-default-features --features json,multipart,native-async,platform-verifier,streaming
     steps:
       - uses: actions/checkout@v2
@@ -63,11 +64,15 @@ jobs:
         with:
           command: test
           args: -p ehttp ${{ matrix.features }}
-      - name: Check provider-free dependency tree
-        if: matrix.features != '--all-features'
+      - name: Check that TLS providers are optional
+        if: startsWith(matrix.features, '--no-default-features')
         run: |
           cargo tree -p ehttp ${{ matrix.features }} --edges normal --prefix none --color never > dependencies.txt
-          if grep -E '^ring v' dependencies.txt; then
+          if grep -E '^aws-lc-(rs|sys) v' dependencies.txt; then
+            echo "aws-lc-rs must remain optional"
+            exit 1
+          fi
+          if [[ "${{ matrix.features }}" != *rustls-ring* ]] && grep -E '^ring v' dependencies.txt; then
             echo "ring must remain optional"
             exit 1
           fi

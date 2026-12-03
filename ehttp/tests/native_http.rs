@@ -42,7 +42,7 @@ fn decodes_gzip() {
     assert_eq!(response.bytes, b"hello");
 }
 
-#[cfg(not(feature = "rustls-ring"))]
+#[cfg(not(any(feature = "rustls-aws-lc-rs", feature = "rustls-ring")))]
 #[test]
 fn https_without_a_tls_provider_is_an_error() {
     let result = ehttp::fetch_blocking(&ehttp::Request::get("HTTPS://127.0.0.1:1"));

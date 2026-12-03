@@ -32,19 +32,21 @@ There is also a streaming version under `ehttp::fetch::streaming`, hidden behind
 
 ## Native TLS provider
 
-Native HTTPS requests use Rustls with `ring` by default.
-To use another Rustls crypto provider, disable ehttp's default features and install your provider before making the first HTTPS request:
+Native HTTPS requests use Rustls with `aws-lc-rs` by default, preferring the post-quantum `X25519MLKEM768` key exchange.
+
+To use `ring` instead (easier to build, but no post-quantum key exchange):
 
 ```toml
-ehttp = { version = "0.7.2", default-features = false }
-rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std"] }
+ehttp = { version = "0.8", default-features = false, features = ["rustls-ring"] }
 ```
 
+To use any other Rustls crypto provider, disable ehttp's default features and install your provider before making the first HTTPS request:
+
 ```rust
-rustls::crypto::aws_lc_rs::default_provider()
-    .install_default()
+rustls::crypto::CryptoProvider::install_default(my_provider)
     .expect("install the crypto provider before making HTTPS requests");
 ```
 
+A process-wide default provider always takes precedence over the providers enabled by ehttp's features.
 Certificate verification and gzip support remain enabled without default features.
-This setting only affects native builds; WebAssembly uses the browser's TLS implementation.
+These settings only affect native builds; WebAssembly uses the browser's TLS implementation.
