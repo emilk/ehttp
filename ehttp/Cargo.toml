@@ -20,14 +20,17 @@ all-features = true
 
 
 [features]
-default = ["rustls-ring"]
+default = ["rustls-aws-lc-rs"]
 
-## Use `ring` for native TLS (enabled by default).
-## Disable default features to use a custom Rustls crypto provider instead.
-## Install that provider before making the first HTTPS request, using
-## [`CryptoProvider::install_default`](https://docs.rs/rustls/0.23/rustls/crypto/struct.CryptoProvider.html#method.install_default).
+## Use `aws-lc-rs` for native TLS (enabled by default), preferring the post-quantum
+## `X25519MLKEM768` key exchange.
 ## Has no effect on WebAssembly.
-rustls-ring = ["ureq/rustls"]
+rustls-aws-lc-rs = ["rustls/prefer-post-quantum"]
+
+## Use `ring` for native TLS. `ring` has no post-quantum key exchange.
+## Only used if `rustls-aws-lc-rs` is disabled.
+## Has no effect on WebAssembly.
+rustls-ring = ["rustls/ring"]
 
 ## Support json fetch
 json = ["dep:serde", "dep:serde_json"]

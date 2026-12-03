@@ -387,16 +387,7 @@ impl Request {
     /// Fetch the ureq response from a page
     #[cfg(not(target_arch = "wasm32"))]
     pub fn fetch_raw_native(&self, with_timeout: bool) -> Result<ureq::http::Response<ureq::Body>> {
-        #[cfg(not(feature = "rustls-ring"))]
-        if is_https(&self.url) && rustls::crypto::CryptoProvider::get_default().is_none() {
-            // ureq would panic, so we return an error instead.
-            return Err(
-                "No rustls CryptoProvider installed. Either enable the `rustls-ring` \
-                feature of ehttp, or call `CryptoProvider::install_default` before making \
-                HTTPS requests."
-                    .to_owned(),
-            );
-        }
+        let tls_config = tls_config(&self.url)?;
 
         if self.method.contains_body() {
             let mut req = match self.method {
@@ -418,7 +409,7 @@ impl Request {
                     req.config().timeout_recv_body(self.timeout)
                 }
                 .http_status_as_error(false)
-                .tls_config(tls_config())
+                .tls_config(tls_config)
                 .build()
             };
 
@@ -443,7 +434,7 @@ impl Request {
                 .config()
                 .timeout_recv_body(self.timeout)
                 .http_status_as_error(false)
-                .tls_config(tls_config())
+                .tls_config(tls_config)
                 .build();
 
             for (k, v) in &self.headers {
@@ -460,19 +451,55 @@ impl Request {
     }
 }
 
-#[cfg(all(not(target_arch = "wasm32"), not(feature = "rustls-ring")))]
+#[cfg(not(target_arch = "wasm32"))]
 fn is_https(url: &str) -> bool {
     url.get(..8)
         .is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"))
 }
 
-/// TLS config for native requests, honoring the `platform-verifier` feature.
+/// TLS config for native requests, honoring the TLS feature flags.
 #[cfg(not(target_arch = "wasm32"))]
-fn tls_config() -> ureq::tls::TlsConfig {
+fn tls_config(url: &str) -> Result<ureq::tls::TlsConfig> {
     let builder = ureq::tls::TlsConfig::builder();
+
     #[cfg(feature = "platform-verifier")]
     let builder = builder.root_certs(ureq::tls::RootCerts::PlatformVerifier);
-    builder.build()
+
+    let builder = match crypto_provider() {
+        Some(provider) => builder.unversioned_rustls_crypto_provider(provider),
+        None if is_https(url) => {
+            // ureq would panic, so we return an error instead.
+            return Err("No rustls CryptoProvider installed. Either enable the \
+                `rustls-aws-lc-rs` or `rustls-ring` feature of ehttp, or call \
+                `CryptoProvider::install_default` before making HTTPS requests."
+                .to_owned());
+        }
+        None => builder,
+    };
+
+    Ok(builder.build())
+}
+
+/// The Rustls crypto provider for native requests.
+///
+/// A process-wide default installed by the application takes precedence over the
+/// providers enabled by the feature flags.
+#[cfg(not(target_arch = "wasm32"))]
+fn crypto_provider() -> Option<std::sync::Arc<rustls::crypto::CryptoProvider>> {
+    if let Some(provider) = rustls::crypto::CryptoProvider::get_default() {
+        return Some(provider.clone());
+    }
+
+    #[cfg(feature = "rustls-aws-lc-rs")]
+    return Some(std::sync::Arc::new(
+        rustls::crypto::aws_lc_rs::default_provider(),
+    ));
+
+    #[cfg(all(feature = "rustls-ring", not(feature = "rustls-aws-lc-rs")))]
+    return Some(std::sync::Arc::new(rustls::crypto::ring::default_provider()));
+
+    #[cfg(not(any(feature = "rustls-aws-lc-rs", feature = "rustls-ring")))]
+    None
 }
 
 /// Response from a completed HTTP request.
@@ -641,4 +668,12 @@ impl Method {
             PATCH => "PATCH",
         }
     }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32"), feature = "rustls-aws-lc-rs"))]
+#[test]
+fn prefers_post_quantum_key_exchange() {
+    let first_kx_group =
+        crypto_provider().and_then(|provider| provider.kx_groups.first().map(|group| group.name()));
+    assert_eq!(first_kx_group, Some(rustls::NamedGroup::X25519MLKEM768));
 }

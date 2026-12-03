@@ -4,6 +4,7 @@ All notable changes to the `ehttp` crate will be documented in this file.
 
 
 ## Unreleased
+* Use `aws-lc-rs` with post-quantum key exchange (`X25519MLKEM768`) by default for native TLS. Use the `rustls-ring` feature to keep using `ring`
 
 
 ## 0.7.3 - 2026-11-03
